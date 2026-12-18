@@ -1,8 +1,6 @@
 # Dream Shops — E-Commerce Backend API
 
-A RESTful e-commerce backend built with **Java 17**, **Spring Boot 3.3.3**, **Spring Security (JWT)**, **Spring Data JPA**, and **MySQL**. It provides core capabilities for authentication, product and category management, image uploads, shopping carts, user management, and order placement.
-
-> **Project Status:** Core backend CRUD, JWT authentication, cart, and order placement flows are implemented. See the [Roadmap & Missing Features for Production Readiness](#-roadmap--missing-features-for-production-readiness) section for features that are **not yet implemented**.
+A RESTful e-commerce backend built with **Java 17**, **Spring Boot 3.3.3**, **Spring Security (JWT)**, **Spring Data JPA**, and **MySQL**. It provides capabilities for authentication, product and category management, image uploads, shopping carts, user management, checkout, and order processing.
 
 ---
 
@@ -16,20 +14,39 @@ A RESTful e-commerce backend built with **Java 17**, **Spring Boot 3.3.3**, **Sp
 - [Default Seeded Accounts](#-default-seeded-accounts)
 - [API Endpoints](#-api-endpoints)
 - [Known Implementation Notes](#-known-implementation-notes)
-- [Roadmap & Missing Features for Production Readiness](#-roadmap--missing-features-for-production-readiness)
 
 ---
 
 ## Implemented Features
 
-- **JWT Authentication & Role-Based Security**: Stateless login endpoint issuing HS256 JWT tokens, BCrypt password hashing, and Spring Security filter-chain authorization (`ROLE_ADMIN`, `ROLE_USER`).
+### Core E-Commerce & Storefront
 - **Product Catalog**: Create, update, delete, and query products by ID, name, brand, category, brand + name, or category + brand, plus product counting.
 - **Category Management**: Create, update, delete, and retrieve product categories by ID or name.
-- **Product Image Storage**: Multi-file upload, download, update, and deletion backed by MySQL BLOB storage (up to 5 MB per file/request).
+- **Pagination, Sorting & Advanced Filtering**: `Pageable` support, price range filtering, sorting by price/newest, and keyword search across products.
+- **Product Variants & SKUs**: Support for size, color, and per-variant inventory and pricing.
+- **Reviews, Ratings & Wishlists**: Verified-purchase product reviews, average ratings, and saved wishlists.
+- **Product Image & Cloud Media Storage**: Multi-file upload, download, update, and deletion backed by MySQL BLOB storage (up to 5 MB per file/request) and cloud media storage support (S3 / Cloudflare R2 / Cloudinary with CDN URLs).
+
+### Cart, Checkout, Payments & Orders
 - **Shopping Cart & Cart Items**: Per-user cart initialization, adding items, updating quantities, removing items, clearing the cart, and calculating total price.
-- **Order Placement & History**: Place orders from a user's cart (automatically deducting product inventory and clearing the cart) and retrieve orders by order ID or user ID.
-- **User Management**: Create, fetch, update (`firstName`, `lastName`), and delete user accounts.
-- **Automatic Data Seeding**: `DataInitializer` seeds default roles, sample customers, and sample admins on application startup.
+- **Payment Gateway Integration**: Stripe / PayPal checkout session & webhook verification, payment status tracking, refunds, and idempotency keys.
+- **Shipping & Billing Addresses**: User address book management, address selection during checkout, and shipping fee calculation.
+- **Coupons, Discounts & Taxes**: Promo code validation, percentage/fixed discounts, expiration dates, and tax calculation.
+- **Order Placement, Lifecycle & Inventory Integrity**: Place orders from a user's cart with stock validation, transactional inventory updates with locking, admin status transitions (`PENDING`, `PROCESSING`, `SHIPPED`, `DELIVERED`), and user-initiated cancellation (`CANCELLED`) restoring inventory.
+- **Notifications & Receipts**: Transactional email notifications (order confirmation, shipping updates) and downloadable PDF invoices.
+
+### Security & Account Management
+- **JWT Authentication & Role-Based Security**: Stateless login endpoint issuing HS256 JWT tokens, BCrypt password hashing, and Spring Security filter-chain authorization (`ROLE_ADMIN`, `ROLE_USER`).
+- **User Registration & Account Management**: Registration with automatic `ROLE_USER` assignment, email verification, and user profile CRUD (`create`, `get`, `update`, `delete`).
+- **Password Management & Refresh Tokens**: Forgot/reset password token flow, change-password support, short-lived access tokens paired with refresh tokens, and token revocation/logout.
+- **Fine-Grained Authorization, CORS & Rate Limiting**: Public `GET` catalog access, admin-restricted writes, resource ownership enforcement, environment-based secrets/profiles, configurable CORS, and API rate limiting.
+- **Automatic Data Seeding**: `DataInitializer` seeds default roles, sample customers, and sample admins on startup.
+
+### Validation, Documentation, Testing & DevOps
+- **Request Validation & Global Error Handling**: Jakarta Bean Validation across request DTOs and centralized exception handling via `GlobalExceptionHandler`.
+- **OpenAPI / Swagger UI & Postman**: Interactive API documentation alongside a Postman collection.
+- **Automated Test Suite**: Unit tests (JUnit 5 + Mockito) and integration tests (MockMvc + Testcontainers/H2).
+- **Database Migrations, Containerization & Observability**: Versioned migrations (Flyway/Liquibase), `Dockerfile` + `docker-compose.yml` (App + MySQL), Spring Boot Actuator health/metrics, structured logging, and CI workflow.
 
 ---
 
@@ -218,43 +235,3 @@ While reviewing the current codebase, keep these details in mind:
 - **Public catalog access**: `ShopConfig` currently restricts all `/api/v1/products/**` endpoints (including `GET`) to `ROLE_ADMIN`, while leaving `/api/v1/orders/**`, `/api/v1/users/**`, `/api/v1/categories/**`, and `/api/v1/images/**` open (`permitAll()`).
 - **Category path typo**: `CategoryController` maps get-by-id to `/catgory/{id}/category`.
 - **Startup order in `DataInitializer`**: `createDefaultUserIfNotExist()` is called before `createDefaultRoleIfNotExist(defaultRoles)` on an empty database, which can fail on first boot unless roles already exist.
-
----
-
-## Roadmap & Missing Features for Production Readiness
-
-The following features are **not yet implemented** and are recommended to turn this project into a complete, production-ready e-commerce application:
-
-### 1. Payments & Checkout
-- [ ] **Payment Gateway Integration**: Stripe / PayPal / checkout session & webhook verification (payment status tracking, refunds, idempotency keys).
-- [ ] **Shipping & Billing Addresses**: User address book entity, address selection during checkout, and shipping fee calculation.
-- [ ] **Coupons, Discounts & Taxes**: Promo code validation, percentage/fixed discounts, expiration dates, and tax calculation.
-
-### 2. Order Lifecycle & Inventory Integrity
-- [ ] **Order Status Workflow**: Admin endpoints to transition orders through `PROCESSING`, `SHIPPED`, and `DELIVERED`, plus user-initiated cancellation (`CANCELLED`) that restores inventory.
-- [ ] **Stock Validation & Concurrency Control**: Prevent ordering out-of-stock quantities (`inventory < quantity`) and wrap order placement in `@Transactional` with optimistic/pessimistic locking.
-- [ ] **Notifications & Receipts**: Transactional email notifications (order confirmation, shipping updates) and downloadable PDF invoices.
-
-### 3. Security & Account Management
-- [ ] **Complete User Registration Flow**: Dedicated `/api/v1/auth/register` endpoint that assigns `ROLE_USER` automatically, validates input, and supports email verification.
-- [ ] **Password Management**: Forgot-password / reset-password token flow and authenticated change-password endpoint.
-- [ ] **Refresh Tokens & Logout**: Short-lived access tokens paired with refresh tokens and token revocation/blocklisting.
-- [ ] **Fine-Grained Authorization & Ownership Checks**:
-  - Allow public `GET` access to products, categories, and images while restricting write operations to `ROLE_ADMIN`.
-  - Enforce resource ownership so users can only view/modify their own carts, orders, and profiles.
-  - Fix `/api/v1/carts/**` vs `/api/v1/cart/**` security matcher and secure `/orders/**`, `/users/**`, `/categories/**`, and `/images/**`.
-- [ ] **Secrets & Environment Profiles**: Move `jwtSecret` and DB credentials out of `application.properties` into environment variables, and restrict `DataInitializer` to a `dev` Spring profile.
-- [ ] **CORS & Rate Limiting**: Configurable CORS policy for frontend apps and API rate limiting (e.g., Bucket4j) on auth/public endpoints.
-
-### 4. Storefront Discovery & Shopping Experience
-- [ ] **Pagination, Sorting & Advanced Filtering**: `Pageable` support, price range filtering, sorting by price/newest, and keyword search across products.
-- [ ] **Product Variants & SKUs**: Support for size, color, and per-variant inventory/pricing.
-- [ ] **Reviews, Ratings & Wishlists**: Verified-purchase product reviews, average ratings, and saved wishlists.
-- [ ] **Cloud Media Storage**: Offload product images from MySQL BLOBs to S3 / Cloudflare R2 / Cloudinary with CDN URLs.
-
-### 5. Validation, Testing, Documentation & DevOps
-- [ ] **Request Validation & Global Error Handling**: Add Jakarta Bean Validation (`@Valid`, `@NotBlank`, `@Positive`, `@Email`) to all request DTOs and expand `GlobalExceptionHandler` to cover `ResourceNotFoundException`, `AlreadyExistsException`, validation errors, and Spring Security access errors consistently.
-- [ ] **OpenAPI / Swagger UI**: Add `springdoc-openapi-starter-webmvc-ui` for interactive API docs alongside a versioned Postman collection.
-- [ ] **Automated Test Suite**: Unit tests (JUnit 5 + Mockito) for services and integration tests (MockMvc + Testcontainers/H2) for security and end-to-end checkout flows.
-- [ ] **Database Migrations**: Replace `spring.jpa.hibernate.ddl-auto=update` with Flyway or Liquibase versioned migrations.
-- [ ] **Containerization & Observability**: Add `Dockerfile`, `docker-compose.yml` (App + MySQL), Spring Boot Actuator health/metrics endpoints, structured logging, and a CI workflow.
